@@ -36,7 +36,7 @@ export function mountHero() {
 
             <div class="hero__actions">
 
-            <!-----
+
               <a
                 class="hero__button hero__button--primary"
                 target="_blank"
@@ -45,7 +45,7 @@ export function mountHero() {
               >
                 Global
               </a>
-              ----->
+
               <a
                 class="hero__button hero__button--accent"
                 target="_blank"
