@@ -49,6 +49,12 @@ export const MEMBERS = [
     role: "COO & General Advisor",
   },
   {
+    filename: "placeholder.svg",
+    alt: "Phyu Phyu Aye Chan",
+    name: "Phyu Phyu Aye Chan",
+    role: "HR Officer",
+  },
+  {
     filename: "shwe-eain-linn.webp",
     alt: "Shwe Eain Linn",
     name: "Shwe Eain Linn",
@@ -59,6 +65,12 @@ export const MEMBERS = [
     alt: "Myat Thaddar Kyi",
     name: "Myat Thaddar Kyi",
     role: "Head of Public Relations",
+  },
+  {
+    filename: "placeholder.svg",
+    alt: "Lin Shwe Yi Oo",
+    name: "Lin Shwe Yi Oo",
+    role: "Public Relation Officer",
   },
   {
     filename: "min-thu-kha.webp",
@@ -89,6 +101,12 @@ export const MEMBERS = [
     alt: "Saw Shar Nyin Thar",
     name: "Saw Shar Nyin Thar",
     role: "Head of Video Content Team",
+  },
+  {
+    filename: "thiha-swe.webp",
+    alt: "Thiha Swe",
+    name: "Thiha Swe",
+    role: "Social Media Administrator",
   },
   {
     filename: "yoon-ei-ko-ko.webp",
@@ -122,12 +140,6 @@ export const MEMBERS = [
     role: "Content Writer",
   },
   {
-    filename: "thiha-swe.webp",
-    alt: "Thiha Swe",
-    name: "Thiha Swe",
-    role: "Social Media Administrator",
-  },
-  {
     filename: "hay-thi-win-aung.webp",
     alt: "Hay Thi Win Aung",
     name: "Hay Thi Win Aung",
@@ -140,9 +152,33 @@ export const MEMBERS = [
     role: "Social Media Assistant",
   },
   {
+    filename: "chaw-myat-sandar.webp",
+    alt: "Chaw Myat Sandar",
+    name: "Chaw Myat Sandar",
+    role: "Social Media Assistant",
+  },
+  {
+    filename: "placeholder.svg",
+    alt: "Jue Htet Zin",
+    name: "Jue Htet Zin",
+    role: "Social Media Assistant",
+  },
+  {
+    filename: "placeholder.svg",
+    alt: "Kaung Khant",
+    name: "Kaung Khant",
+    role: "Social Media Assistant",
+  },
+  {
     filename: "sai-nyi-nyi-lwin.webp",
     alt: "Sai Nyi Nyi Lwin",
     name: "Sai Nyi Nyi Lwin",
+    role: "Website Developer",
+  },
+  {
+    filename: "ruben-htun.webp",
+    alt: "Ruben Htun",
+    name: "Ruben Htun",
     role: "Website Developer",
   },
   {
@@ -185,13 +221,25 @@ export const MEMBERS = [
     filename: "ingyin-phyu.webp",
     alt: "Ingyin Phyu",
     name: "Ingyin Phyu",
-    role: "Video Editor",
+    role: "Video Content Creator",
   },
   {
-    filename: "nan-thingyan-oo.webp",
-    alt: "Nan Thingyan Oo",
-    name: "Nan Thingyan Oo",
-    role: "Video Editor",
+    filename: "thant-kyaw-soe.webp",
+    alt: "Thant Kyaw Soe",
+    name: "Thant Kyaw Soe",
+    role: "Video Content Creator",
+  },
+  {
+    filename: "hnin-htet-hlwar.webp",
+    alt: "Hnin Htet Hlwar",
+    name: "Hnin Htet Hlwar",
+    role: "Video Script Writer",
+  },
+  {
+    filename: "placeholder.svg",
+    alt: "Htoi Sam Nan",
+    name: "Htoi Sam Nan",
+    role: "Video Script Writer",
   },
   {
     filename: "thun-yati-san.webp",
@@ -206,15 +254,33 @@ export const MEMBERS = [
     role: "Global Officer",
   },
   {
+    filename: "su-yee-thet.webp",
+    alt: "Su Yee Thet",
+    name: "Su Yee Thet",
+    role: "Global Officer",
+  },
+  {
+    filename: "shun-lei-aung.webp",
+    alt: "Shun Lei Aung",
+    name: "Shun Lei Aung",
+    role: "Global Officer",
+  },
+  {
     filename: "htet-shwe-sin.webp",
     alt: "Htet Shwe Sin",
     name: "Htet Shwe Sin",
     role: "Researcher",
   },
   {
-    filename: "swan-tayza-aung.webp",
-    alt: "Swan Tayza Aung",
-    name: "Swan Tayza Aung",
-    role: "General Advisor",
+    filename: "than-thar-myat-noe-oo.webp",
+    alt: "Than Thar Myat Noe Oo",
+    name: "Than Thar Myat Noe Oo",
+    role: "Researcher",
+  },
+  {
+    filename: "min-eain-dar-khin.webp",
+    alt: "Min Eain Dar Khin",
+    name: "Min Eain Dar Khin",
+    role: "Researcher",
   },
 ];
