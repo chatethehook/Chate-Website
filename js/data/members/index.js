@@ -49,12 +49,6 @@ export const MEMBERS = [
     role: "COO & General Advisor",
   },
   {
-    filename: "placeholder.svg",
-    alt: "Phyu Phyu Aye Chan",
-    name: "Phyu Phyu Aye Chan",
-    role: "HR Officer",
-  },
-  {
     filename: "shwe-eain-linn.webp",
     alt: "Shwe Eain Linn",
     name: "Shwe Eain Linn",
@@ -101,6 +95,12 @@ export const MEMBERS = [
     alt: "Thiha Swe",
     name: "Thiha Swe",
     role: "Social Media Administrator",
+  },
+  {
+    filename: "placeholder.svg",
+    alt: "Phyu Phyu Aye Chan",
+    name: "Phyu Phyu Aye Chan",
+    role: "HR Officer",
   },
   {
     filename: "htet-shwe-sin.webp",
