@@ -12,11 +12,22 @@ export default async function proxyBloggerRequest(req) {
   const params = new URLSearchParams({ key: process.env.BLOGGER_API_KEY });
 
   const id = url.searchParams.get("id");
+  const query = url.searchParams.get("q")?.trim();
   let target = BASE_URL;
 
   if (id) {
     if (!/^\d+$/.test(id)) return new Response("Bad request", { status: 400 });
     target = `${BASE_URL}/${id}`;
+  } else if (query) {
+    if (query.length > 200) {
+      return new Response("Bad request", { status: 400 });
+    }
+    target = `${BASE_URL}/search`;
+    params.set("q", query);
+    params.set("fetchBodies", "true");
+
+    const pageToken = url.searchParams.get("pageToken");
+    if (pageToken) params.set("pageToken", pageToken);
   } else {
     const max = Math.max(
       1,

@@ -1,19 +1,20 @@
 /**
  * @file articles.js
- * @description Controller for the Articles page — wires the Blogger API service, the article-card component, category filters, token-based pagination, caching, and hash routing.
+ * @description Controller for the Articles page — wires the Blogger API service, the article-card component, category filters, search, token-based pagination, caching, and hash routing.
  * @module pages/articles
  */
 
 import { mountLayout } from "../components/layout.js";
 import { hideLoadingOverlay } from "../components/loading-overlay.js";
 import { renderSeriesHeading } from "../components/series-heading.js";
-import { fetchArticles } from "../services/blogger-api.js";
+import { fetchArticles, searchArticles } from "../services/blogger-api.js";
 import {
   renderArticleCards,
   renderArticleCardSkeletons,
 } from "../components/article-card.js";
 import { resolveActiveKey } from "../utils/hash-routing.js";
 import { escapeHtml } from "../utils/article-utils.js";
+import { wrapMyanmarScript } from "../utils/text-utils.js";
 import { renderArticlePagination } from "../components/article-pagination.js";
 
 const PAGE_SIZE = 12;
@@ -22,6 +23,12 @@ const DEFAULT_HASH = "scholarships";
 const CACHE_STORAGE_KEY = "articles-page-cache-v2";
 const CACHE_TTL = 10 * 60 * 1000;
 const MAX_CACHED_PAGES = 10;
+
+const SEARCH_HASH_PREFIX = "search=";
+const SEARCH_DEBOUNCE_MS = 400;
+const SEARCH_MAX_LENGTH = 200;
+/** Each search request returns one batch; stop after this many so a broad query cannot run away. */
+const SEARCH_MAX_REQUESTS = 5;
 
 const ARTICLE_FILTERS = [
   { key: "scholarships", label: "Scholarships" },
@@ -49,6 +56,27 @@ const ARTICLE_SERIES = {
 
 const VALID_KEYS = new Set(Object.keys(ARTICLE_SERIES));
 const stateByKey = new Map();
+const searchStateByQuery = new Map();
+
+/** Reads the hash as either `#search=<query>` or a category key. */
+function parseRoute() {
+  const hash = location.hash.replace("#", "");
+
+  if (hash.startsWith(SEARCH_HASH_PREFIX)) {
+    let query = "";
+
+    try {
+      query = decodeURIComponent(hash.slice(SEARCH_HASH_PREFIX.length));
+    } catch {
+      // Malformed escape sequence: treat as no query.
+    }
+
+    query = query.trim().slice(0, SEARCH_MAX_LENGTH);
+    if (query) return { key: "search", query };
+  }
+
+  return { key: resolveActiveKey(VALID_KEYS, DEFAULT_HASH), query: null };
+}
 
 function createState() {
   return { createdAt: Date.now(), pages: [{ token: "" }], totalItems: null };
@@ -193,6 +221,64 @@ function saveCachedState(activeKey, state) {
   }
 }
 
+/**
+ * Blogger's search endpoint returns results in its own batch sizes, so all batches are fetched up front and split into pages here.
+ * This also gives search an exact result count. Results are kept in memory only.
+ */
+async function fetchSearchState(query) {
+  const items = [];
+  const seen = new Set();
+  let pageToken = "";
+
+  for (let request = 0; request < SEARCH_MAX_REQUESTS; request += 1) {
+    const response = await searchArticles({ query, pageToken });
+
+    (response.items || []).forEach((item) => {
+      if (seen.has(item.id)) return;
+      seen.add(item.id);
+      items.push(slimArticle(item));
+    });
+
+    pageToken = response.nextPageToken || "";
+    if (!pageToken) break;
+  }
+
+  const chunks = [];
+  for (let start = 0; start < items.length; start += PAGE_SIZE) {
+    chunks.push(items.slice(start, start + PAGE_SIZE));
+  }
+  if (!chunks.length) chunks.push([]);
+
+  return {
+    createdAt: Date.now(),
+    totalItems: items.length,
+    // A non-empty nextToken only marks "another page exists"; every page is already loaded.
+    pages: chunks.map((pageItems, index) => ({
+      token: "",
+      items: pageItems,
+      nextToken: index < chunks.length - 1 ? "local" : "",
+    })),
+  };
+}
+
+/** Concurrent calls for the same query share one request. Failed searches are forgotten so "Try again" refetches. */
+function getSearchState(query) {
+  const cacheKey = query.toLocaleLowerCase();
+  const existing = searchStateByQuery.get(cacheKey);
+
+  if (existing && Date.now() - existing.createdAt <= CACHE_TTL) {
+    return existing.promise;
+  }
+
+  const promise = fetchSearchState(query).catch((error) => {
+    searchStateByQuery.delete(cacheKey);
+    throw error;
+  });
+
+  searchStateByQuery.set(cacheKey, { createdAt: Date.now(), promise });
+  return promise;
+}
+
 /** Memory first, then sessionStorage, otherwise a fresh state. Expired states are dropped. */
 function getState(activeKey) {
   const existing = stateByKey.get(activeKey);
@@ -217,30 +303,65 @@ async function initArticlesPage() {
   const articleHeading = document.getElementById("article-heading");
   const pagination = document.getElementById("article-pagination");
 
-  let currentKey = DEFAULT_HASH;
+  let currentRoute = { key: DEFAULT_HASH, query: null };
+  let lastCategoryKey = DEFAULT_HASH;
   let currentIndex = -1;
   let requestedIndex = 0;
   let navigationId = 0;
+  let searchTimer = null;
 
-  function renderHeading(activeKey) {
-    articleHeading.innerHTML = renderSeriesHeading({
-      titleMain: "All",
-      titleAccent: ARTICLE_SERIES[activeKey].heading,
-      filters: ARTICLE_FILTERS,
+  // The heading is rendered once so the search box keeps focus while the user types.
+  articleHeading.innerHTML = renderSeriesHeading({
+    titleMain: "All",
+    titleAccent: ARTICLE_SERIES[DEFAULT_HASH].heading,
+    filters: ARTICLE_FILTERS,
+    search: {
+      id: "article-search",
+      label: "Search articles",
+      placeholder: "Search articles",
+      maxLength: SEARCH_MAX_LENGTH,
+    },
+  });
+
+  const headingTitle = articleHeading.querySelector(".series-heading__title");
+  const searchForm = articleHeading.querySelector(".series-heading__search");
+  const searchInput = document.getElementById("article-search");
+
+  ARTICLE_FILTERS.forEach(({ key }) => {
+    document.getElementById(`${key}-button`)?.addEventListener("click", () => {
+      clearTimeout(searchTimer);
+      searchInput.value = "";
+      location.hash = key;
     });
+  });
+
+  function updateHeading(route) {
+    if (route.query) {
+      headingTitle.innerHTML = `Search results for <span class="series-heading__highlight">“${wrapMyanmarScript(escapeHtml(route.query))}”</span>`;
+    } else {
+      headingTitle.innerHTML = `All <span class="series-heading__highlight">${wrapMyanmarScript(ARTICLE_SERIES[route.key].heading)}</span>`;
+    }
 
     ARTICLE_FILTERS.forEach(({ key }) => {
       const button = document.getElementById(`${key}-button`);
-      button?.classList.toggle("is-active", key === activeKey);
-      button?.addEventListener("click", () => {
-        location.hash = key;
-      });
+      const isActive = !route.query && key === route.key;
+      button?.classList.toggle("is-active", isActive);
+      button?.setAttribute("aria-pressed", String(isActive));
     });
+
+    // Do not overwrite what the user is typing.
+    if (document.activeElement !== searchInput) {
+      searchInput.value = route.query ?? "";
+    }
   }
 
   function renderPagination(state, activeIndex) {
     const page = state.pages[activeIndex];
-    const startItem = activeIndex * PAGE_SIZE + 1;
+    const startItem =
+      state.pages
+        .slice(0, activeIndex)
+        .reduce((total, previous) => total + (previous.items?.length || 0), 0) +
+      1;
 
     pagination.innerHTML = renderArticlePagination({
       activePage: activeIndex,
@@ -249,6 +370,14 @@ async function initArticlesPage() {
       endItem: startItem + (page?.items?.length || 0) - 1,
       totalItems: state.totalItems,
     });
+  }
+
+  function renderEmptyState(route) {
+    if (route.query) {
+      return `<p class="series-state series-state--empty">No articles found for “${wrapMyanmarScript(escapeHtml(route.query))}”. Try a different word, or <button type="button" class="series-state__retry" data-clear-search>browse all articles</button></p>`;
+    }
+
+    return `<p class="series-state series-state--empty">No articles here yet.</p>`;
   }
 
   function scrollToListingTop() {
@@ -262,39 +391,52 @@ async function initArticlesPage() {
     });
   }
 
-  async function showPage(activeKey, index, { scroll = false } = {}) {
+  async function showPage(route, index, { scroll = false } = {}) {
     const navigation = ++navigationId;
-    const state = getState(activeKey);
-    const page = getPage(state, index);
 
     requestedIndex = index;
 
-    if (!page) {
-      hideLoadingOverlay();
-      return;
-    }
-
-    if (!page.items) {
-      articlesPanel.innerHTML = renderArticleCardSkeletons(PAGE_SIZE);
-      pagination.setAttribute("aria-busy", "true");
-    }
-
     try {
-      const loadedPage = await loadPage(state, activeKey, index);
+      let state;
+
+      if (route.query) {
+        articlesPanel.innerHTML = renderArticleCardSkeletons(PAGE_SIZE);
+        pagination.setAttribute("aria-busy", "true");
+        state = await getSearchState(route.query);
+        if (navigation !== navigationId) return;
+      } else {
+        state = getState(route.key);
+      }
+
+      const page = getPage(state, index);
+
+      if (!page) return;
+
+      if (!page.items) {
+        articlesPanel.innerHTML = renderArticleCardSkeletons(PAGE_SIZE);
+        pagination.setAttribute("aria-busy", "true");
+      }
+
+      const loadedPage = route.query
+        ? page
+        : await loadPage(state, route.key, index);
 
       if (navigation !== navigationId) return;
 
       // The page was empty, so the previous page is the real last page.
       if (!loadedPage) {
-        await showPage(activeKey, index - 1, { scroll });
+        await showPage(route, index - 1, { scroll });
         return;
       }
 
-      currentKey = activeKey;
+      currentRoute = route;
       currentIndex = index;
-      articlesPanel.innerHTML = renderArticleCards(loadedPage.items);
+      articlesPanel.innerHTML = loadedPage.items.length
+        ? renderArticleCards(loadedPage.items)
+        : renderEmptyState(route);
       renderPagination(state, index);
-      saveCachedState(activeKey, state);
+
+      if (!route.query) saveCachedState(route.key, state);
 
       if (scroll) scrollToListingTop();
     } catch (error) {
@@ -311,15 +453,53 @@ async function initArticlesPage() {
   }
 
   function updateArticlesPage() {
-    const activeKey = resolveActiveKey(VALID_KEYS, DEFAULT_HASH);
+    const route = parseRoute();
 
-    currentKey = activeKey;
+    if (!route.query) lastCategoryKey = route.key;
+
+    currentRoute = route;
     currentIndex = -1;
     pagination.innerHTML = "";
 
-    renderHeading(activeKey);
-    showPage(activeKey, 0);
+    updateHeading(route);
+    showPage(route, 0);
   }
+
+  /** Moves to the search for `value`, or back to the last category when it is empty. */
+  function navigateToSearch(value) {
+    const query = value.trim().slice(0, SEARCH_MAX_LENGTH);
+
+    if (!query) {
+      if (currentRoute.query) location.hash = lastCategoryKey;
+      return;
+    }
+
+    if (query === currentRoute.query) return;
+
+    const hash = `#${SEARCH_HASH_PREFIX}${encodeURIComponent(query)}`;
+
+    if (currentRoute.query) {
+      // Refining a search replaces the history entry instead of adding one per pause in typing.
+      history.replaceState(null, "", hash);
+      updateArticlesPage();
+    } else {
+      location.hash = hash;
+    }
+  }
+
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(
+      () => navigateToSearch(searchInput.value),
+      SEARCH_DEBOUNCE_MS,
+    );
+  });
+
+  searchForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    navigateToSearch(searchInput.value);
+  });
 
   // One delegated listener instead of re-binding on every render.
   pagination.addEventListener("click", (event) => {
@@ -331,12 +511,17 @@ async function initArticlesPage() {
 
     if (!Number.isInteger(index) || index === currentIndex) return;
 
-    showPage(currentKey, index, { scroll: true });
+    showPage(currentRoute, index, { scroll: true });
   });
 
   articlesPanel.addEventListener("click", (event) => {
     if (event.target.closest("[data-retry]")) {
-      showPage(currentKey, requestedIndex);
+      showPage(currentRoute, requestedIndex);
+    }
+
+    if (event.target.closest("[data-clear-search]")) {
+      searchInput.value = "";
+      location.hash = "all-articles";
     }
   });
 

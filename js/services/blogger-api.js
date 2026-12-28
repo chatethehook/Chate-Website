@@ -23,6 +23,19 @@ export async function fetchArticles({
   return response.json();
 }
 
+/** Full-text search across all posts. Blogger's search endpoint cannot filter by label. */
+export async function searchArticles({ query, pageToken = "" }) {
+  const params = new URLSearchParams({ q: query });
+  if (pageToken) params.set("pageToken", pageToken);
+
+  const response = await fetch(`${API_URL}?${params}`);
+
+  if (!response.ok)
+    throw new Error(`Failed to search articles: ${response.status}`);
+
+  return response.json();
+}
+
 export async function fetchArticle(articleId) {
   const postId = articleId.split("post-").pop();
 
