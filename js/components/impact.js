@@ -6,7 +6,7 @@
 
 const STATS = [
   { value: "$4M+", label: "Scholarships" },
-  { value: "32K+", label: "Followers" },
+  { value: "36K+", label: "Followers" },
   { value: "60+", label: "Volunteers" },
   { value: "40+", label: "Webinars" },
 ];
