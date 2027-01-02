@@ -110,7 +110,7 @@ export function renderFooter() {
 
       <div class="site-footer__copyright">
         <p>
-          © 2026
+          © 2027
           <a
             href="https://github.com/chatethehook/Chate-Website"
             title="The Hook Official Website"

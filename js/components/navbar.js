@@ -235,7 +235,7 @@ export function renderNavbar(currentPath) {
 
         <div class="mobile-copyright">
           <p>
-            © 2026
+            © 2027
             <a href="/"><span lang="my">ချိတ်</span>-The Hook</a>.
             All rights reserved.
           </p>
